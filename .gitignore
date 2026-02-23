@@ -1,0 +1,41 @@
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Output of the Go coverage tool, specifically when used with LiteIDE
+*.cover
+
+# Go workspace file
+go.work
+go.work.sum
+
+# Dependency directories (remove the comment if you use vendoring)
+vendor/
+
+# Node modules (if you happen to use any frontend tools later)
+node_modules/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# IDE/editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-project
+*.sublime-workspace
+
+# Logs and temporary files
+*.log
+/tmp/
+*.tmp
+
+# Build directories
+bin/
