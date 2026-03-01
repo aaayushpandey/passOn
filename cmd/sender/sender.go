@@ -1,8 +1,7 @@
 package main
 
 import (
-	"bufio"
-	"fmt"
+	"io"
 	"log"
 	"net"
 	"os"
@@ -17,21 +16,39 @@ func main() {
 
 	defer conn.Close()
 
-	reader := bufio.NewReader(os.Stdin)
+	file, err := os.Open("sent.txt")
+
+	if err != nil {
+		log.Fatal("error file opening", err)
+	}
+
+	fileBuffer := make([]byte, 32*1024)
 
 	go func() {
 		for {
-			text, err := reader.ReadString('\n')
+			n, err := file.Read(fileBuffer)
 
-			if err != nil {
-				log.Fatal("read error", err)
+			if n > 0 {
+				conn.Write(fileBuffer[:n]) // write to the connection which server can retrieve
 			}
 
-			conn.Write([]byte(text)) // write to the connection which server can retrieve
+			if err != nil {
+				if err == io.EOF {
+					break
+				}
+				log.Fatal("error reading from file", err)
+			}
+
 		}
 	}()
 
-	buffer := make([]byte, 1024)
+	buffer := make([]byte, 32*1024)
+
+	receivedFile, err := os.Create("receiveFromReceiver.txt")
+
+	if err != nil {
+		log.Fatal("error opening file", err)
+	}
 
 	for {
 		n, err := conn.Read(buffer)
@@ -40,6 +57,10 @@ func main() {
 			log.Fatal("read error:", err)
 		}
 
-		fmt.Print("received:", string(buffer[:n]))
+		_, err = receivedFile.Write(buffer[:n])
+
+		if err != nil {
+			log.Fatal("error writing to file", err)
+		}
 	}
 }
