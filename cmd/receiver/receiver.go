@@ -6,12 +6,16 @@ import (
 	"log"
 	"net"
 	"os"
+	"os/exec"
+	"strings"
 )
 
 func sendFile(conn net.Conn) {
-	toSend := os.Args[1]
+	chosenFile, err := exec.Command("zenity", "--file-selection").Output()
 
-	sendFile, err := os.Open(toSend)
+	trimmedChosenFile := strings.TrimSpace(string(chosenFile))
+
+	sendFile, err := os.Open(trimmedChosenFile)
 
 	if err != nil {
 		log.Fatal("error opening the file", err)
