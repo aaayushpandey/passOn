@@ -11,95 +11,97 @@ import (
 )
 
 func sendFile(conn net.Conn) {
-	chosenFile, err := exec.Command("zenity", "--file-selection").Output()
+	chosenFile, err := exec.Command("yad", "--file", "--multiple", "--title=Select files or folders", "--center").Output()
 
 	if err != nil {
-		log.Fatal(err)
+		log.Println("File picker cancelled or failed")
+		return
 	}
 
 	trimmedChosenFile := strings.TrimSpace(string(chosenFile))
 
-	file, err := os.Open(trimmedChosenFile)
-
-	if err != nil {
-		log.Fatal("error file opening ", err)
+	if trimmedChosenFile == "" {
+		log.Fatal("no files chosen")
 	}
 
-	filInfo, err := file.Stat()
+	allFiles := strings.Split(trimmedChosenFile, "|")
 
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	fileName := filInfo.Name()
-	fileSize := filInfo.Size()
-
-	binary.Write(conn, binary.BigEndian, int32(len(fileName)))
-
-	conn.Write([]byte(fileName))
-
-	binary.Write(conn, binary.BigEndian, fileSize)
+	binary.Write(conn, binary.BigEndian, int32(len(allFiles)))
 
 	fileBuffer := make([]byte, 1024)
 
-	for {
-		n, err := file.Read(fileBuffer)
-
-		if n > 0 {
-			conn.Write(fileBuffer[:n]) // write to the connection which server can retrieve
-		}
+	for _, aFile := range allFiles {
+		file, err := os.Open(aFile)
 
 		if err != nil {
-			if err == io.EOF {
-				break
-			}
-			log.Fatal("error reading from file", err)
+			log.Fatal("error file opening ", err)
 		}
 
+		filInfo, err := file.Stat()
+
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		fileName := filInfo.Name()
+		fileSize := filInfo.Size()
+
+		binary.Write(conn, binary.BigEndian, int32(len(fileName)))
+
+		conn.Write([]byte(fileName))
+
+		binary.Write(conn, binary.BigEndian, fileSize)
+
+		for {
+			n, err := file.Read(fileBuffer)
+
+			if n > 0 {
+				conn.Write(fileBuffer[:n]) // write to the connection which server can retrieve
+			}
+
+			if err != nil {
+				if err == io.EOF {
+					break
+				}
+				log.Fatal("error reading from file", err)
+			}
+
+		}
 	}
+
 }
 
 func receiveFile(conn net.Conn) {
-	buffer := make([]byte, 1024)
+	var numFiles int32
 
 	var lenFileName int32
 
-	binary.Read(conn, binary.BigEndian, &lenFileName)
-
-	sendFileName := make([]byte, lenFileName)
-
-	conn.Read(sendFileName)
-
-	receivedFile, err := os.Create(string(sendFileName))
-
-	if err != nil {
-		log.Fatal("error opening file", err)
-	}
-
 	var sendFileSize int64
 
-	binary.Read(conn, binary.BigEndian, &sendFileSize)
+	binary.Read(conn, binary.BigEndian, &numFiles)
 
-	received := int64(0)
+	for i := int32(0); i < numFiles; i++ {
+		binary.Read(conn, binary.BigEndian, &lenFileName)
 
-	for received < sendFileSize {
-		n, err := conn.Read(buffer)
+		sendFileName := make([]byte, lenFileName)
 
-		if err != nil {
-			if err == io.EOF {
-				break
-			}
-			log.Fatal("read error:", err)
-		}
-
-		_, err = receivedFile.Write(buffer[:n])
+		_, err := io.ReadFull(conn, sendFileName)
 
 		if err != nil {
-			log.Fatal("error writing to file", err)
+			log.Fatal("error reading from connection, err")
 		}
 
-		received += int64(n)
+		receivedFile, err := os.Create(string(sendFileName))
+
+		if err != nil {
+			log.Fatal("error opening file", err)
+		}
+
+		binary.Read(conn, binary.BigEndian, &sendFileSize)
+
+		io.CopyN(receivedFile, conn, sendFileSize)
 	}
+
 }
 
 func main() {
