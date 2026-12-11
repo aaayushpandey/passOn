@@ -78,7 +78,3 @@ The code currently uses fixed values:
 - Desktop receiver writes files to `/home/aayush/Documents/passStore/`
 
 Before sharing or using on another machine, update these values in source code.
-
-## Git
-
-Build outputs and local machine files are already ignored (`build/`, `.gradle/`, `.idea/`, `local.properties`, etc.).
